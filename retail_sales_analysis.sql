@@ -199,55 +199,66 @@ GROUP BY shift;
    5. ADDITIONAL ANALYSIS (my own questions)
    ------------------------------------------------------------ */
 
--- Q11: Total profit and profit margin by category
+Q11: Total profit and profit margin by category
+-- (CTE: revenue and profit are calculated once, then reused through their aliases)
+WITH category_totals AS
+(
+    SELECT
+        category,
+        SUM(total_sale)                   AS revenue,
+        SUM(total_sale - cogs * quantity) AS profit
+    FROM retail_sales
+    GROUP BY category
+)
 SELECT
     category,
-    SUM(total_sale)                              AS revenue,
-    SUM(total_sale - cogs * quantity)            AS profit,
-    ROUND(SUM(total_sale - cogs * quantity) * 100.0
-          / SUM(total_sale), 2)                  AS profit_margin_pct
-FROM retail_sales
-GROUP BY category
+    revenue,
+    profit,
+    ROUND(profit * 100.0 / revenue, 2) AS profit_margin_pct
+FROM category_totals
 ORDER BY profit DESC;
 
 
 -- Q12: Sales by age group
+-- (CTE: the CASE expression is written once, then used in GROUP BY via its alias)
+WITH age_groups AS
+(
+    SELECT *,
+        CASE
+            WHEN age < 25 THEN 'Under 25'
+            WHEN age BETWEEN 25 AND 34 THEN '25-34'
+            WHEN age BETWEEN 35 AND 49 THEN '35-49'
+            ELSE '50+'
+        END AS age_group
+    FROM retail_sales
+)
 SELECT
-    CASE
-        WHEN age < 25 THEN 'Under 25'
-        WHEN age BETWEEN 25 AND 34 THEN '25-34'
-        WHEN age BETWEEN 35 AND 49 THEN '35-49'
-        ELSE '50+'
-    END AS age_group,
+    age_group,
     COUNT(*)        AS total_orders,
     SUM(total_sale) AS total_revenue
-FROM retail_sales
-GROUP BY
-    CASE
-        WHEN age < 25 THEN 'Under 25'
-        WHEN age BETWEEN 25 AND 34 THEN '25-34'
-        WHEN age BETWEEN 35 AND 49 THEN '35-49'
-        ELSE '50+'
-    END
+FROM age_groups
+GROUP BY age_group
 ORDER BY total_revenue DESC;
 
 
 -- Q13: Orders and revenue by shift
+-- Q13: Orders and revenue by shift
+WITH shifts AS
+(
+    SELECT *,
+        CASE
+            WHEN DATEPART(HOUR, sale_time) < 12 THEN 'Morning'
+            WHEN DATEPART(HOUR, sale_time) BETWEEN 12 AND 17 THEN 'Afternoon'
+            ELSE 'Evening'
+        END AS shift
+    FROM retail_sales
+)
 SELECT
-    CASE
-        WHEN DATEPART(HOUR, sale_time) < 12 THEN 'Morning'
-        WHEN DATEPART(HOUR, sale_time) BETWEEN 12 AND 17 THEN 'Afternoon'
-        ELSE 'Evening'
-    END AS shift,
+    shift,
     COUNT(*)        AS total_orders,
     SUM(total_sale) AS total_revenue
-FROM retail_sales
-GROUP BY
-    CASE
-        WHEN DATEPART(HOUR, sale_time) < 12 THEN 'Morning'
-        WHEN DATEPART(HOUR, sale_time) BETWEEN 12 AND 17 THEN 'Afternoon'
-        ELSE 'Evening'
-    END
+FROM shifts
+GROUP BY shift
 ORDER BY total_revenue DESC;
 
 -- Q14: What is the date range of the data (first and last sale date)?
